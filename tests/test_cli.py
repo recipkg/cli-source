@@ -215,6 +215,25 @@ class CLIAcceptanceTests(unittest.TestCase):
                 continue
             self.assertEqual((destination / relative).read_bytes(), source.read_bytes())
 
+    def test_self_recipe_specs_match_public_contract(self) -> None:
+        recipe_root = Path(os.environ.get("RECIPKG_RECIPE_ROOT", str(REPOSITORY.parent.parent)))
+        if not (recipe_root / "recipes/recipkg").is_dir():
+            self.skipTest("Set RECIPKG_RECIPE_ROOT to the canonical recipe checkout for integration acceptance")
+        version = self.cli("--version").stdout.strip()
+        for name in ("CLI.md", "ACCEPTANCE.md"):
+            self.assertIn(f"`{version}`", (recipe_root / "recipes/recipkg" / name).read_text(encoding="utf-8"))
+        manifest = (recipe_root / "recipes/recipkg/RECIPE.md").read_text(encoding="utf-8")
+        self.assertIn(f'version = "{version.removeprefix("recipkg ")}"', manifest)
+        catalog_links = {
+            "SPEC.md": ("[SKILLS.md](SKILLS.md)", "[项目技能清单](skills/migrate-to-recipkg/PROJECT_SKILLS.md)"),
+            "SPEC.en.md": ("[the catalog](SKILLS.md)", "[the catalog](skills/migrate-to-recipkg/PROJECT_SKILLS.md)"),
+        }
+        for name, (public_link, recipe_link) in catalog_links.items():
+            with self.subTest(spec=name):
+                public = (recipe_root / "docs" / name).read_text(encoding="utf-8")
+                bundled = (recipe_root / "recipes/recipkg" / name).read_text(encoding="utf-8")
+                self.assertEqual(public.replace(public_link, recipe_link), bundled)
+
     def test_archive_install_build_and_unpack_work_without_original_sources(self) -> None:
         leaf = self.recipe("leaf", marker="PORTABLE_LEAF_74dd")
         middle = self.recipe("middle", marker="PORTABLE_MIDDLE_128a", dependencies={"leaf": "../leaf"})
